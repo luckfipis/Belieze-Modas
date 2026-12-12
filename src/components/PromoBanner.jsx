@@ -1,27 +1,23 @@
 import { Link } from 'react-router-dom'
-import { promo } from '../data/promo'
+import { offerScope, offerTitle } from '../../shared/offers.js'
+import defaultImage from '../assets/promo-banner.jpg'
+import { categoryPath, offerPath, useSite } from '../lib/site'
 
 export default function PromoBanner() {
+  const site = useSite()
+  const { hero } = site
+  // O texto sai da própria oferta, então a foto nunca promete um desconto que a sacola não dá.
+  const offer = site.offers.find((o) => o.id === hero.offer)
+  const title = offer ? offerTitle(offer) : hero.title
+  const subtitle = offer ? offerScope(offer, site) : hero.subtitle
+
   return (
-    <Link
-      to={promo.linkTo}
-      style={{
-        display: 'block',
-        background: 'linear-gradient(120deg, var(--cream-deep), var(--cream))',
-        border: '1px solid var(--line)',
-      }}
-    >
-      <div
-        className="page"
-        style={{
-          padding: '40px 24px',
-          textAlign: 'center',
-        }}
-      >
-        <p style={{ fontSize: 12, letterSpacing: '0.15em', color: 'var(--gold-dark)' }}>{promo.tag}</p>
-        <h2 style={{ fontSize: 32, margin: '10px 0 8px' }}>{promo.title}</h2>
-        <p style={{ color: 'var(--ink-soft)', marginBottom: 20 }}>{promo.subtitle}</p>
-        <span className="btn btn-gold">{promo.buttonLabel}</span>
+    <Link to={offer ? offerPath(offer.id) : categoryPath(hero.link)} className="hero" id="site-hero">
+      <img src={hero.image ?? defaultImage} alt="" style={{ objectPosition: `${hero.focusX}% ${hero.focusY}%` }} />
+      <div className="hero-text">
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
+        <span className="link-underline">{hero.button}</span>
       </div>
     </Link>
   )

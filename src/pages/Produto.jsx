@@ -1,46 +1,97 @@
+import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { products } from '../data/products'
+import { isSoldOut } from '../../shared/catalog.js'
+import { inOffer, offerTitle } from '../../shared/offers.js'
 import { useCart } from '../context/CartContext'
+import { formatPrice } from '../lib/format'
+import { categoryPath, offerPath, useSite } from '../lib/site'
+import { useTitle } from '../lib/useTitle'
+import ProductCard from '../components/ProductCard'
+import ProductImage from '../components/ProductImage'
+import SizePicker from '../components/SizePicker'
+import NaoEncontrado from './NaoEncontrado'
 
 export default function Produto() {
   const { id } = useParams()
+  const { products } = useSite()
   const product = products.find((p) => String(p.id) === id)
-  const { addItem } = useCart()
+  if (!product) return <NaoEncontrado />
+  // A key zera o tamanho escolhido ao ir de um produto para outro.
+  return <Detalhe key={product.id} product={product} />
+}
 
-  if (!product) {
-    return (
-      <div className="page section" style={{ textAlign: 'center' }}>
-        <p>Produto não encontrado.</p>
-        <Link to="/catalogo/todos" className="btn" style={{ marginTop: 16, display: 'inline-block' }}>
-          Voltar ao catálogo
-        </Link>
-      </div>
-    )
+function Detalhe({ product }) {
+  const { addItem } = useCart()
+  const { info, products, offers } = useSite()
+  const soldOut = isSoldOut(product)
+  const [size, setSize] = useState(null)
+  const [missingSize, setMissingSize] = useState(false)
+  useTitle(product.name)
+
+  // Mesma categoria primeiro, depois o resto da coleção.
+  const others = products.filter((p) => p.id !== product.id)
+  const related = [
+    ...others.filter((p) => p.category === product.category),
+    ...others.filter((p) => p.category !== product.category),
+  ].slice(0, 4)
+
+  function choose(next) {
+    setSize(next)
+    setMissingSize(false)
+  }
+
+  function add() {
+    if (!size) return setMissingSize(true)
+    addItem(product, size)
   }
 
   return (
-    <div
-      className="page section product-detail"
-      style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 56 }}
-    >
-      <div className="ph-frame">
-        <svg viewBox="0 0 24 24" fill="none" stroke="var(--gold)" strokeWidth="1">
-          <path d="M12 3c-3 3-5 6-5 9a5 5 0 0010 0c0-3-2-6-5-9z" />
-        </svg>
-      </div>
-
-      <div>
-        <p style={{ fontSize: 13, color: 'var(--ink-soft)' }}>{product.category}</p>
-        <h1 style={{ fontSize: 34, margin: '8px 0 16px' }}>{product.name}</h1>
-        <div className="price" style={{ fontSize: 24, marginBottom: 20 }}>
-          R$ {product.price.toFixed(2).replace('.', ',')}
+    <div className="page-top">
+      <div className="product">
+        <div className="gallery">
+          {(product.images.length ? product.images : ['desenho']).map((src, i) => (
+            <ProductImage key={src} product={product} index={i} large />
+          ))}
         </div>
-        <p style={{ color: 'var(--ink-soft)', maxWidth: 420 }}>{product.description}</p>
 
-        <button className="btn btn-gold" style={{ marginTop: 28 }} onClick={() => addItem(product)}>
-          Adicionar à sacola
-        </button>
+        <div className="product-info">
+          <Link to={categoryPath(product.category)} className="product-category">
+            {product.categoryName}
+          </Link>
+          <h1>{product.name}</h1>
+          <p className="product-price">{formatPrice(product.price)}</p>
+          {offers
+            .filter((o) => inOffer(o, product))
+            .map((o) => (
+              <Link key={o.id} to={offerPath(o.id)} className="product-offer link-underline">
+                {offerTitle(o)}
+              </Link>
+            ))}
+          <p className="product-description">{product.description}</p>
+
+          <SizePicker product={product} selected={size} onSelect={choose} />
+          <p className="size-error" role="alert">
+            {missingSize && 'Escolha um tamanho para adicionar.'}
+          </p>
+          <button className="btn btn-solid" onClick={add} disabled={soldOut}>
+            {soldOut ? 'Esgotado' : 'Adicionar à sacola'}
+          </button>
+          <p className="product-note">Trocas: {info.exchanges}</p>
+        </div>
       </div>
+
+      {related.length > 0 && (
+        <section>
+          <div className="section-head">
+            <h2>Você também pode gostar</h2>
+          </div>
+          <div className="grid" data-cols="4">
+            {related.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

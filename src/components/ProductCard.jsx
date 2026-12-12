@@ -1,33 +1,49 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { isSoldOut } from '../../shared/catalog.js'
 import { useCart } from '../context/CartContext'
+import { formatPrice } from '../lib/format'
+import ProductImage from './ProductImage'
+import SizePicker from './SizePicker'
 
 export default function ProductCard({ product }) {
   const { addItem } = useCart()
+  const [choosing, setChoosing] = useState(false)
+  const soldOut = isSoldOut(product)
+
+  function add(size) {
+    addItem(product, size)
+    setChoosing(false)
+  }
 
   return (
-    <div>
-      <Link to={`/produto/${product.id}`}>
-        <div className="ph-frame">
-          <svg viewBox="0 0 24 24" fill="none" stroke="var(--gold)" strokeWidth="1">
-            <path d="M12 3c-3 3-5 6-5 9a5 5 0 0010 0c0-3-2-6-5-9z" />
-          </svg>
-        </div>
-      </Link>
-      <div style={{ marginTop: 14, textAlign: 'center' }}>
-        <Link to={`/produto/${product.id}`} style={{ fontFamily: 'var(--serif)', fontSize: 19 }}>
-          {product.name}
+    <article className="card">
+      <div className="card-media">
+        <Link to={`/produto/${product.id}`} aria-label={product.name}>
+          <ProductImage product={product} />
         </Link>
-        <div className="price" style={{ marginTop: 4 }}>
-          R$ {product.price.toFixed(2).replace('.', ',')}
-        </div>
-        <button
-          className="btn"
-          style={{ marginTop: 12, fontSize: 12, padding: '9px 20px' }}
-          onClick={() => addItem(product)}
-        >
-          Adicionar
-        </button>
+        {choosing && !soldOut && (
+          <div className="card-sizes">
+            <SizePicker product={product} onSelect={add} />
+          </div>
+        )}
+        {!soldOut && (
+          <button
+            className={choosing ? 'card-add is-open' : 'card-add'}
+            onClick={() => setChoosing((v) => !v)}
+            aria-expanded={choosing}
+            aria-label={choosing ? 'Fechar tamanhos' : `Escolher tamanho de ${product.name}`}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 4v16M4 12h16" />
+            </svg>
+          </button>
+        )}
       </div>
-    </div>
+      <div className="card-info">
+        <Link to={`/produto/${product.id}`}>{product.name}</Link>
+        <span>{soldOut ? 'Esgotado' : formatPrice(product.price)}</span>
+      </div>
+    </article>
   )
 }

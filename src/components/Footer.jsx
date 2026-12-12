@@ -1,21 +1,31 @@
+import { Link } from 'react-router-dom'
+import { categoryPath, useSite } from '../lib/site'
+
 export default function Footer() {
+  const { info, categories } = useSite()
+
   return (
-    <footer style={{ borderTop: '1px solid var(--line)', marginTop: 60 }}>
-      <div
-        className="page"
-        style={{
-          padding: '34px 24px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 16,
-          fontSize: 13,
-          color: 'var(--ink-soft)',
-        }}
-      >
-        <span>© {new Date().getFullYear()} Belieze. Todos os direitos reservados.</span>
-        <span>Trocas em até 7 dias · Pagamento via PIX e cartão</span>
+    <footer className="footer" id="site-info">
+      <div className="footer-cols">
+        <nav aria-label="Categorias">
+          <h2>Comprar</h2>
+          <Link to="/catalogo/todos">Ver tudo</Link>
+          {categories.map((c) => (
+            <Link key={c.id} to={categoryPath(c.id)}>
+              {c.name}
+            </Link>
+          ))}
+        </nav>
+        <div>
+          <h2>Trocas</h2>
+          <p>{info.exchanges}</p>
+        </div>
+        <div>
+          <h2>Pagamento</h2>
+          <p>{info.payment}</p>
+        </div>
       </div>
+      <p className="footer-legal">© {new Date().getFullYear()} Belieze. Todos os direitos reservados.</p>
     </footer>
   )
 }
