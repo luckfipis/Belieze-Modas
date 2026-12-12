@@ -235,3 +235,20 @@ test('sair encerra a sessão; senha errada é bloqueada depois de 10 tentativas'
   for (let i = 0; i < 11; i++) last = (await call('POST', '/api/admin/login', { ...LOGIN, password: 'errada' })).status
   assert.equal(last, 429)
 })
+
+test('na hospedagem, o limite de tentativas é por visitante', async () => {
+  const s = await listen(createApp({ db, clientIpHeader: 'CF-Connecting-IP' }))
+  const attempt = async (ip) => {
+    const res = await fetch(urlOf(s) + '/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+      body: JSON.stringify({ ...LOGIN, password: 'senha-errada' }),
+    })
+    return res.status
+  }
+  for (let i = 0; i < 10; i++) assert.equal(await attempt('203.0.113.1'), 401)
+  assert.equal(await attempt('203.0.113.1'), 429)
+  assert.equal(await attempt('203.0.113.2'), 401)
+  s.close()
+  s.closeAllConnections()
+})

@@ -33,14 +33,14 @@ O painel marca tamanho esgotado, mas não conta quantidade em estoque. Se duas p
 
 Os descontos não somam: cada peça entra em uma oferta só, começando pela de maior desconto. A conta está em `shared/offers.js`, e o pagamento deve refazê-la no servidor.
 
-Esqueceu a senha? Com o servidor parado, rode `npm run redefinir-acesso` e crie um acesso novo no painel. Nada do site se perde.
+Esqueceu a senha? No seu computador, com o servidor parado, rode `npm run redefinir-acesso` e crie um acesso novo no painel. Nada do site se perde.
 
 ## Servidor
 
 Node + Express, em `server/`. Textos, fotos e acesso ficam no PostgreSQL, então o backup do banco é o backup de tudo.
 
 - **No seu computador:** `npm run dev` sobe a loja e o servidor, com um PostgreSQL embutido na pasta `data/`. Não precisa instalar banco.
-- **Na hospedagem:** configure as variáveis de `.env.example`, rode `npm run build` e depois `npm start`. O mesmo servidor entrega a loja, o painel e a API. Precisa de HTTPS, senão o login não funciona.
+- **Na hospedagem:** o caminho pronto é o Render, com a receita em `render.yaml` e o passo a passo em [HOSPEDAGEM.md](HOSPEDAGEM.md). Em outra hospedagem, configure as variáveis de `.env.example`, instale com `npm ci --include=dev`, rode `npm run build` e depois `npm start`. O mesmo servidor entrega a loja, o painel e a API. Precisa de HTTPS, senão o login não funciona.
 - **Testes:** `npm test`
 
 O GitHub Pages não roda servidor, então não serve para esta versão.

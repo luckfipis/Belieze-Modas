@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import express from 'express'
-import { rateLimit } from 'express-rate-limit'
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import { DEFAULT_SITE, imagesOf, parseSite, upgradeSite } from '../shared/site.js'
 import { checkPassword, currentAdmin, endSession, hashPassword, sameText, startSession } from './auth.js'
 import { prepareImage } from './images.js'
@@ -11,7 +11,7 @@ const MIN_PASSWORD = 10
 // Usado quando o e-mail não existe, para a resposta demorar o mesmo tempo.
 const DUMMY_HASH = await hashPassword('ninguem')
 
-export function createApp({ db, secure = false, setupCode = '', requireSetupCode = false, trustProxy = 0, distDir }) {
+export function createApp({ db, secure = false, setupCode = '', requireSetupCode = false, trustProxy = 0, clientIpHeader = '', distDir }) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', trustProxy)
@@ -26,6 +26,8 @@ export function createApp({ db, secure = false, setupCode = '', requireSetupCode
     windowMs: 15 * 60 * 1000,
     limit: 10,
     skipSuccessfulRequests: true,
+    // Sem o IP certo, todos os visitantes dividiriam o mesmo limite de tentativas.
+    keyGenerator: (req) => ipKeyGenerator((clientIpHeader && req.get(clientIpHeader)) || req.ip),
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { error: 'Muitas tentativas. Espere 15 minutos e tente de novo.' },
@@ -45,6 +47,9 @@ export function createApp({ db, secure = false, setupCode = '', requireSetupCode
   async function hasAdmin() {
     return (await db.query('SELECT 1 FROM admins LIMIT 1')).length > 0
   }
+
+  // A hospedagem chama este endereço para saber se o servidor está de pé.
+  app.get('/api/saude', (req, res) => res.json({ ok: true }))
 
   // Loja
 
@@ -163,6 +168,8 @@ export function createApp({ db, secure = false, setupCode = '', requireSetupCode
       const page = html.replace('</head>', () => `<script>window.__SITE__=${data}</script></head>`)
       res.set('Cache-Control', 'no-cache').type('html').send(page)
     })
+    // O nome desses arquivos muda a cada versão, então o navegador pode guardar para sempre.
+    app.use('/assets', express.static(join(distDir, 'assets'), { immutable: true, maxAge: '1y' }))
     app.use(express.static(distDir, { index: false }))
   }
 

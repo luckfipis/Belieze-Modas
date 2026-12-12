@@ -1,0 +1,32 @@
+# Receita do Render: cria a loja e o banco já ligados um no outro.
+# Passo a passo em HOSPEDAGEM.md.
+services:
+  - type: web
+    name: belieze
+    runtime: node
+    plan: 0.5c-512mb
+    region: virginia # a mais perto do Brasil; não dá para trocar depois
+    branch: main
+    # O Vite é dependência de desenvolvimento, e NODE_ENV=production a deixaria de fora.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/saude
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: belieze-banco
+          property: connectionString
+      - key: SETUP_CODE
+        generateValue: true
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+
+databases:
+  - name: belieze-banco
+    plan: 0.1c-256mb
+    region: virginia
+    postgresMajorVersion: '18'
+    diskSizeGB: 1
+    ipAllowList: [] # só a loja acessa o banco

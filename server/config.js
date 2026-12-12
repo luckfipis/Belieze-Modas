@@ -11,6 +11,7 @@ export const production = env.NODE_ENV === 'production'
 export const port = Number(process.argv[2]) || Number(env.PORT) || 3001
 export const setupCode = env.SETUP_CODE ?? ''
 export const trustProxy = Number(env.TRUST_PROXY) || 0
+export const clientIpHeader = env.CLIENT_IP_HEADER ?? ''
 export const distDir = `${root}dist`
 export const database = { url: env.DATABASE_URL, dir: env.DATA_DIR || `${root}data` }
 

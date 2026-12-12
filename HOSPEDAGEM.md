@@ -1,0 +1,54 @@
+# Colocar a loja no ar
+
+A loja vai para o [Render](https://render.com), que cuida do servidor, do banco de dados e do HTTPS. O arquivo `render.yaml` já diz ao Render o que criar.
+
+## Quanto custa
+
+Preços vistos em 12/12/2026. Confira em [render.com/pricing](https://render.com/pricing) antes de contratar.
+
+| Item | Por mês |
+| --- | --- |
+| Servidor (512 MB) | US$ 7 |
+| Banco de dados (256 MB) | US$ 6 |
+| Espaço do banco (1 GB) | US$ 0,30 |
+| **Total** | **cerca de US$ 13,30, mais impostos** |
+
+- O plano inclui 5 GB de tráfego por mês. Passando disso, são US$ 0,15 por GB.
+- As fotos ficam no banco. Se 1 GB não bastar, dá para aumentar o espaço, mas não diminuir.
+- O plano grátis não serve para a loja: o site dorme depois de 15 minutos sem visita, e o banco vence em 30 dias e depois é apagado.
+
+## Antes de começar
+
+Crie a conta no Render **no nome e com o cartão da dona da loja**. Assim o site e os dados já nascem dela, e você não fica pagando a conta.
+
+## Passo a passo
+
+1. No Render, clique em **New > Blueprint** e conecte o GitHub. Dê acesso só ao repositório da loja.
+2. Escolha o repositório. O Render lê o `render.yaml` e mostra o que vai criar: `belieze` (a loja) e `belieze-banco`.
+3. Confira os valores e confirme. A primeira montagem leva alguns minutos.
+4. Abra o serviço `belieze`, entre em **Environment** e copie o valor de `SETUP_CODE`.
+5. Abra o endereço da loja com `/admin` no final. Cole o código e crie o e-mail e a senha da dona.
+
+Faça o passo 5 logo. O código só vale enquanto não existe nenhum acesso criado.
+
+## Endereço próprio (.com.br)
+
+1. Registre o endereço no [registro.br](https://registro.br), em nome da dona.
+2. No serviço `belieze`, abra **Settings > Custom Domains** e adicione o endereço.
+3. O Render mostra o que preencher no DNS. Copie para o DNS do registro.br.
+
+O HTTPS é criado sozinho depois que o DNS estiver certo.
+
+## Conferir depois de publicar
+
+- A loja abre no celular e no computador
+- A dona entra no painel, troca a foto principal e publica
+- A foto nova aparece na loja em outro aparelho
+- A foto continua lá depois de **Manual Deploy > Restart service**
+
+## No dia a dia
+
+- **Atualizar o site:** tudo que entra na `main` do GitHub vai para o ar sozinho.
+- **Cópia de segurança:** o Render permite voltar o banco para qualquer momento dos últimos 3 dias. Uma vez por mês, baixe também uma cópia na aba **Recovery** do banco.
+- **Esqueceu a senha:** na aba **Shell** do serviço, rode `npm run redefinir-acesso`. Depois abra `/admin` e crie o acesso de novo com o `SETUP_CODE`.
+- **Site fora do ar:** veja o motivo na aba **Logs**.

@@ -2,9 +2,18 @@ import sharp from 'sharp'
 
 const FORMATS = ['jpeg', 'png', 'webp']
 
+let queue = Promise.resolve()
+
+// Uma foto por vez: várias fotos grandes juntas estouram a memória de uma hospedagem pequena.
+export function prepareImage(input) {
+  const result = queue.then(() => convert(input))
+  queue = result.catch(() => {})
+  return result
+}
+
 // Recebe a foto como saiu do celular e devolve uma versão leve, na posição certa
 // e sem os dados de localização que o aparelho grava no arquivo.
-export async function prepareImage(input) {
+async function convert(input) {
   const { format } = await sharp(input).metadata()
   if (!FORMATS.includes(format)) throw new Error(`Formato não aceito: ${format}`)
 
