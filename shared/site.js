@@ -1,4 +1,5 @@
 import { DEFAULT_CATALOG, isImage, parseCatalog, slug } from './catalog.js'
+import { DEFAULT_DELIVERY, parseDelivery } from './checkout.js'
 import { DEFAULT_OFFERS, parseOffers } from './offers.js'
 
 // Conteúdo que a dona da loja edita no painel. Usado pela loja, pelo painel e pelo servidor.
@@ -25,6 +26,7 @@ export const DEFAULT_SITE = {
   },
   ...DEFAULT_CATALOG,
   offers: DEFAULT_OFFERS,
+  delivery: DEFAULT_DELIVERY,
 }
 
 // label aparece no painel e nas mensagens de erro.
@@ -44,7 +46,7 @@ export const FIELDS = {
   },
 }
 
-// Completa o que foi publicado antes de existirem peças, abas e ofertas no painel.
+// Completa o que foi publicado antes de existirem peças, abas, ofertas e entrega no painel.
 // Naquela época o botão da foto guardava o nome da aba ("Calças"), não o id ("calcas").
 export function upgradeSite(saved) {
   const site = { ...DEFAULT_SITE, offers: [], ...saved }
@@ -83,6 +85,8 @@ export function parseSite(input) {
   if (catalog.error) return catalog
   const { offers, ...offerProblem } = parseOffers(input.offers, catalog)
   if (!offers) return offerProblem
+  const { delivery, ...deliveryProblem } = parseDelivery(input.delivery)
+  if (!delivery) return deliveryProblem
 
   const where = { tab: 'hero' }
   const { image, focusX, focusY, tone, link } = input.hero
@@ -95,5 +99,5 @@ export function parseSite(input) {
 
   const offer = offers.some((o) => o.id === input.hero.offer) ? input.hero.offer : null
   Object.assign(site.hero, { image, focusX, focusY, tone, link, offer })
-  return { site: { ...site, ...catalog, offers } }
+  return { site: { ...site, ...catalog, offers, delivery } }
 }

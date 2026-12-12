@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
 import { offerTitle } from '../../shared/offers.js'
 import { useCart } from '../context/CartContext'
-import { formatPrice } from '../lib/format'
 import { offerPath } from '../lib/site'
+import Totals from './Totals'
 
 export default function CartTotals({ onNavigate }) {
   const { subtotal, discounts, next, total } = useCart()
@@ -17,22 +17,11 @@ export default function CartTotals({ onNavigate }) {
           </Link>
         </p>
       )}
-      {discounts.length > 0 && (
-        <div>
-          <span>Subtotal</span>
-          <span>{formatPrice(subtotal)}</span>
-        </div>
-      )}
-      {discounts.map(({ offer, amount }) => (
-        <div key={offer.id}>
-          <span>{offerTitle(offer)}</span>
-          <span>{formatPrice(-amount)}</span>
-        </div>
-      ))}
-      <div className="total">
-        <span>Total</span>
-        <span>{formatPrice(total)}</span>
-      </div>
+      <Totals
+        subtotal={subtotal}
+        discounts={discounts.map(({ offer, amount }) => ({ title: offerTitle(offer), amount }))}
+        total={total}
+      />
     </div>
   )
 }

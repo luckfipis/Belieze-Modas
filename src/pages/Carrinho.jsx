@@ -1,12 +1,23 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { canDeliver } from '../../shared/checkout.js'
 import { useCart } from '../context/CartContext'
+import { shippingText } from '../lib/format'
+import { shopApi } from '../lib/shop'
+import { useSite } from '../lib/site'
 import { useTitle } from '../lib/useTitle'
 import CartLine from '../components/CartLine'
 import CartTotals from '../components/CartTotals'
 
 export default function Carrinho() {
   const { items, count } = useCart()
+  const { delivery } = useSite()
+  const [ready, setReady] = useState(null) // null = ainda perguntando ao servidor
   useTitle('Sacola')
+
+  useEffect(() => {
+    shopApi('GET', '/pagamentos').then((res) => setReady(res.ready), () => setReady(false))
+  }, [])
 
   if (items.length === 0) {
     return (
@@ -18,6 +29,8 @@ export default function Carrinho() {
       </div>
     )
   }
+
+  const open = ready && canDeliver(delivery)
 
   return (
     <div className="page-top cart">
@@ -32,15 +45,18 @@ export default function Carrinho() {
 
       <aside className="cart-summary">
         <CartTotals />
-        {/*
-          Pagamento: integração com Mercado Pago entra aqui assim que a conta
-          estiver criada. Por enquanto o botão só sinaliza o próximo passo.
-          O valor cobrado tem que ser recalculado no servidor, com priceCart (shared/offers.js).
-        */}
-        <button className="btn btn-solid" disabled>
-          Pagamento em breve
-        </button>
-        <p>O pagamento com PIX e cartão ainda não está disponível.</p>
+        {open && count > 0 ? (
+          <Link to="/finalizar" className="btn btn-solid">
+            Finalizar compra
+          </Link>
+        ) : (
+          <button className="btn btn-solid" disabled>
+            Finalizar compra
+          </button>
+        )}
+        {ready !== null && !open && <p>A loja ainda não está recebendo pedidos.</p>}
+        {open && delivery.ship && <p>Entrega: {shippingText(delivery)}.</p>}
+        {open && delivery.pickup && <p>Retirada na loja: grátis.</p>}
       </aside>
     </div>
   )

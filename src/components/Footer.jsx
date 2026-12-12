@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
+import { shippingText } from '../lib/format'
 import { categoryPath, useSite } from '../lib/site'
 
 export default function Footer() {
-  const { info, categories } = useSite()
+  const { info, categories, delivery } = useSite()
 
   return (
     <footer className="footer" id="site-info">
@@ -16,6 +17,17 @@ export default function Footer() {
             </Link>
           ))}
         </nav>
+        {(delivery.ship || delivery.pickup) && (
+          <div>
+            <h2>Entrega</h2>
+            {delivery.ship && (
+              <p>
+                {shippingText(delivery)}. {delivery.days}
+              </p>
+            )}
+            {delivery.pickup && <p>Retirada: {delivery.pickupInfo}</p>}
+          </div>
+        )}
         <div>
           <h2>Trocas</h2>
           <p>{info.exchanges}</p>

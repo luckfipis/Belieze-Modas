@@ -2,16 +2,27 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import express from 'express'
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
+import { buildOrder, canDeliver, parseBuyer } from '../shared/checkout.js'
 import { DEFAULT_SITE, imagesOf, parseSite, upgradeSite } from '../shared/site.js'
 import { checkPassword, currentAdmin, endSession, hashPassword, sameText, startSession } from './auth.js'
 import { prepareImage } from './images.js'
+import { applyPayment, createOrder, refreshOrder } from './orders.js'
 
 const MIN_PASSWORD = 10
 
 // Usado quando o e-mail não existe, para a resposta demorar o mesmo tempo.
 const DUMMY_HASH = await hashPassword('ninguem')
 
-export function createApp({ db, secure = false, setupCode = '', requireSetupCode = false, trustProxy = 0, clientIpHeader = '', distDir }) {
+export function createApp({
+  db,
+  payments = null, // null = a loja ainda não recebe pagamentos
+  secure = false,
+  setupCode = '',
+  requireSetupCode = false,
+  trustProxy = 0,
+  clientIpHeader = '',
+  distDir,
+}) {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', trustProxy)
@@ -22,16 +33,19 @@ export function createApp({ db, secure = false, setupCode = '', requireSetupCode
 
   const json = express.json({ limit: '50kb' })
   const jsonSite = express.json({ limit: '2mb' }) // cabe o catálogo inteiro
-  const limitLogin = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 10,
-    skipSuccessfulRequests: true,
-    // Sem o IP certo, todos os visitantes dividiriam o mesmo limite de tentativas.
-    keyGenerator: (req) => ipKeyGenerator((clientIpHeader && req.get(clientIpHeader)) || req.ip),
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    message: { error: 'Muitas tentativas. Espere 15 minutos e tente de novo.' },
-  })
+  const limiter = (options) =>
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      // Sem o IP certo, todos os visitantes dividiriam o mesmo limite de tentativas.
+      keyGenerator: (req) => ipKeyGenerator((clientIpHeader && req.get(clientIpHeader)) || req.ip),
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      message: { error: 'Muitas tentativas. Espere 15 minutos e tente de novo.' },
+      ...options,
+    })
+  const limitLogin = limiter({ limit: 10, skipSuccessfulRequests: true })
+  const limitOrders = limiter({ limit: 20 })
+  const limitNotices = limiter({ limit: 3000 })
 
   async function requireAdmin(req, res, next) {
     req.admin = await currentAdmin(db, req)
@@ -66,6 +80,67 @@ export function createApp({ db, secure = false, setupCode = '', requireSetupCode
     if (!image) return res.status(404).end()
     // Uma foto nunca muda depois de enviada, então o navegador pode guardar para sempre.
     res.set('Cache-Control', 'public, max-age=31536000, immutable').type('webp').send(Buffer.from(image.data))
+  })
+
+  // Compra
+
+  app.get('/api/pagamentos', (req, res) => res.set('Cache-Control', 'no-cache').json({ ready: payments !== null }))
+
+  app.post('/api/pedidos', limitOrders, json, async (req, res) => {
+    const site = await currentSite()
+    if (!payments || !canDeliver(site.delivery)) {
+      return res.status(503).json({ error: 'A loja ainda não está recebendo pedidos.' })
+    }
+    const { error, field, customer, kind, address } = parseBuyer(req.body, site.delivery)
+    if (error) return res.status(400).json({ error, field })
+    const { order, error: cartError } = buildOrder(site, req.body.lines, kind)
+    // reload: a página da cliente está com peças ou preços antigos.
+    if (cartError) return res.status(409).json({ error: cartError, reload: true })
+    if (order.total !== req.body.total) {
+      return res.status(409).json({ error: 'O preço mudou enquanto você comprava. Confira o novo total.', reload: true })
+    }
+
+    const saved = await createOrder(db, { order, customer, kind, address })
+    try {
+      const payUrl = await payments.createCheckout(saved)
+      await db.query('UPDATE orders SET pay_url = $2 WHERE id = $1', [saved.id, payUrl])
+      res.status(201).json({ token: saved.token, payUrl })
+    } catch (err) {
+      console.error(err)
+      await db.query('DELETE FROM orders WHERE id = $1', [saved.id])
+      res.status(502).json({ error: 'O Mercado Pago não respondeu. Nada foi cobrado. Tente de novo em instantes.' })
+    }
+  })
+
+  // Quem tem o endereço do pedido vê a situação dele, mas não CPF, contato nem endereço de entrega.
+  app.get('/api/pedidos/:token', async (req, res) => {
+    const { token } = req.params
+    await refreshOrder(db, payments, token).catch((err) => console.error(err))
+    const [o] = await db.query(
+      `SELECT *, created_at > now() - interval '1 day' AS open FROM orders WHERE token = $1`,
+      [token]
+    )
+    if (!o) return res.status(404).json({ error: 'Não encontramos esse pedido.' })
+    const { id, items, discounts, subtotal, shipping, total, kind, tracking } = o
+    const unpaid = o.payment_status === 'new' || o.payment_status === 'rejected'
+    res.set('Cache-Control', 'no-store').json({
+      id, items, discounts, subtotal, shipping, total, kind, tracking,
+      status: o.payment_status,
+      done: o.done_at !== null,
+      payUrl: unpaid && o.open ? o.pay_url : null,
+    })
+  })
+
+  // Aviso do Mercado Pago. O que vem aqui só diz qual pagamento olhar: a situação e o valor
+  // são sempre lidos direto do Mercado Pago, então um aviso falso não muda nada.
+  app.post('/api/pagamentos/aviso', limitNotices, json, async (req, res) => {
+    const id = String(req.query['data.id'] ?? req.body?.data?.id ?? '')
+    const type = req.query.type ?? req.body?.type
+    if (payments && type === 'payment' && /^\d{1,20}$/.test(id)) {
+      const payment = await payments.getPayment(id)
+      if (payment) await applyPayment(db, payment)
+    }
+    res.status(200).end()
   })
 
   // Acesso ao painel
@@ -154,11 +229,42 @@ export function createApp({ db, secure = false, setupCode = '', requireSetupCode
     res.json([...versions, { id: 0, site: DEFAULT_SITE, publishedAt: null }])
   })
 
+  // Pedidos no painel
+
+  app.get('/api/admin/orders', requireAdmin, async (req, res) => {
+    // Os que faltam enviar vêm primeiro, para nunca ficarem de fora do limite.
+    const rows = await db.query(
+      `SELECT * FROM orders ORDER BY (payment_status = 'approved' AND done_at IS NULL) DESC, id DESC LIMIT 300`
+    )
+    res.set('Cache-Control', 'no-store').json({ ready: payments !== null, orders: rows.map(forPanel) })
+
+    // Confere os não pagos recentes, caso algum aviso do Mercado Pago tenha se perdido.
+    const recent = Date.now() - 2 * 24 * 60 * 60 * 1000
+    const unpaid = rows.filter((o) => ['new', 'pending'].includes(o.payment_status) && new Date(o.created_at) > recent)
+    for (const { token } of unpaid.slice(0, 10)) await refreshOrder(db, payments, token).catch((err) => console.error(err))
+  })
+
+  app.put('/api/admin/orders/:id', requireAdmin, json, async (req, res) => {
+    const done = req.body?.done === true
+    const tracking = typeof req.body?.tracking === 'string' ? req.body.tracking.trim().slice(0, 60) : ''
+    const [row] = /^\d{1,9}$/.test(req.params.id)
+      ? await db.query(
+          `UPDATE orders SET done_at = CASE WHEN $2 THEN COALESCE(done_at, now()) END, tracking = $3
+           WHERE id = $1 AND payment_status = 'approved' RETURNING *`,
+          [Number(req.params.id), done, tracking]
+        )
+      : []
+    if (!row) return res.status(409).json({ error: 'Só dá para enviar um pedido pago. Atualize a lista de pedidos.' })
+    res.json(forPanel(row))
+  })
+
   app.use('/api', (req, res) => res.status(404).json({ error: 'Endereço não encontrado.' }))
 
   // Páginas
 
   app.get('/admin', (req, res) => res.redirect('/#/admin'))
+  // O Mercado Pago não aceita endereço com #, então a volta do pagamento passa por aqui.
+  app.get('/pedido/:token', (req, res) => res.redirect(`/#/pedido/${encodeURIComponent(req.params.token)}`))
 
   if (distDir && existsSync(join(distDir, 'index.html'))) {
     const html = readFileSync(join(distDir, 'index.html'), 'utf8')
@@ -186,6 +292,13 @@ export function createApp({ db, secure = false, setupCode = '', requireSetupCode
 
   return app
 }
+
+const forPanel = (o) => ({
+  id: o.id, items: o.items, discounts: o.discounts, subtotal: o.subtotal, shipping: o.shipping, total: o.total,
+  customer: o.customer, kind: o.kind, address: o.address, tracking: o.tracking,
+  status: o.payment_status, method: o.payment_method, paymentId: o.payment_id, extraPaymentId: o.extra_payment_id,
+  createdAt: o.created_at, paidAt: o.paid_at, doneAt: o.done_at,
+})
 
 function readStrings(body) {
   const text = (value) => (typeof value === 'string' ? value : '')

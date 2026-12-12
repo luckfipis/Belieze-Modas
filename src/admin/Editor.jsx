@@ -4,10 +4,12 @@ import { newOffer, visibleOffers } from '../../shared/offers.js'
 import { DEFAULT_SITE, parseSite, repairLink } from '../../shared/site.js'
 import { api } from './api'
 import CategoryForm from './CategoryForm'
+import DeliveryForm from './DeliveryForm'
 import HeroForm from './HeroForm'
 import History from './History'
 import OfferForm from './OfferForm'
 import OfferList from './OfferList'
+import Orders from './Orders'
 import Preview from './Preview'
 import ProductForm from './ProductForm'
 import ProductList from './ProductList'
@@ -15,10 +17,12 @@ import { same } from './same'
 import TextForm from './TextForm'
 
 const TABS = [
+  { id: 'orders', label: 'Pedidos' },
   { id: 'hero', label: 'Foto' },
   { id: 'products', label: 'Peças' },
   { id: 'categories', label: 'Abas' },
   { id: 'offers', label: 'Ofertas' },
+  { id: 'delivery', label: 'Entrega' },
   { id: 'texts', label: 'Textos' },
   { id: 'history', label: 'Histórico' },
 ]
@@ -66,6 +70,7 @@ export default function Editor({ draft, setDraft, published, onPublished, onSign
     const isNew = item && !published[tab].some((i) => i.id === item.id)
     if (isNew && item.id !== nextItem && IS_BLANK[tab](item)) removeItem()
     setTab(nextTab)
+    if (nextTab === 'orders') setPreviewOpen(false) // pedido não tem prévia
     setItemId(nextItem)
   }
 
@@ -119,8 +124,10 @@ export default function Editor({ draft, setDraft, published, onPublished, onSign
     }
   }
 
+  const look = previewOpen ? ' is-preview' : tab === 'orders' ? ' is-orders' : ''
+
   return (
-    <div className={previewOpen ? 'adm adm-editor is-preview' : 'adm adm-editor'}>
+    <div className={`adm adm-editor${look}`}>
       <header className="adm-top">
         <span className="adm-logo">BELIEZE</span>
         <a href="/" target="_blank" rel="noreferrer">
@@ -186,6 +193,10 @@ export default function Editor({ draft, setDraft, published, onPublished, onSign
             onMessage={setStatus}
           />
         )}
+        {tab === 'orders' && <Orders onFail={fail} />}
+        {tab === 'delivery' && (
+          <DeliveryForm delivery={draft.delivery} edit={(change) => editPart('delivery', change)} />
+        )}
         {tab === 'texts' && <TextForm site={draft} edit={editPart} onFocusSection={setTextSection} />}
         {tab === 'history' && (
           <History
@@ -231,5 +242,6 @@ function viewFor(tab, item, textSection, site) {
   }
   if (tab === 'offers' && item && visibleOffers([item], products).length) return { path: `/oferta/${item.id}` }
   if (tab === 'categories') return { path: '/', section: 'site-categories' }
+  if (tab === 'delivery') return { path: '/', section: 'site-info' }
   return { path: '/', section: tab === 'texts' ? `site-${textSection}` : 'site-hero' }
 }

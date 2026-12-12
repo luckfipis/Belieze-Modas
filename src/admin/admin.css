@@ -427,6 +427,55 @@
   color: #b3001b;
 }
 
+/* Pedidos */
+
+.adm-notice {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-left: 3px solid #b3001b;
+  background: var(--studio);
+}
+
+.adm-order-items {
+  margin: 12px 0 20px;
+}
+
+.adm-order-items li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.adm-order-items img {
+  width: 60px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+}
+
+.adm-order-items strong {
+  display: block;
+}
+
+.adm-address {
+  margin-top: 8px;
+  font-style: normal;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.adm-contact {
+  display: inline-flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.adm-order-actions {
+  gap: 12px;
+  margin-top: 20px;
+}
+
 /* Abas do menu */
 
 .adm-categories {
@@ -534,6 +583,21 @@
   display: none;
 }
 
+/* Pedido não tem prévia nem precisa publicar. */
+.is-orders {
+  grid-template-areas: 'top top' 'form form' 'bar bar';
+}
+
+.is-orders .adm-form {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.is-orders :is(.adm-preview, .adm-preview-toggle) {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .adm-editor {
     grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
@@ -561,7 +625,7 @@
     visibility: visible;
   }
 
-  .adm-preview-toggle {
+  .adm-editor:not(.is-orders) .adm-preview-toggle {
     display: inline-grid;
   }
 

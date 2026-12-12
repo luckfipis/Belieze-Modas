@@ -9,6 +9,8 @@ import Oferta from './pages/Oferta'
 import Produto from './pages/Produto'
 import Buscar from './pages/Buscar'
 import Carrinho from './pages/Carrinho'
+import Finalizar from './pages/Finalizar'
+import Pedido from './pages/Pedido'
 import NaoEncontrado from './pages/NaoEncontrado'
 import { CartProvider } from './context/CartContext'
 import { SiteProvider } from './lib/site'
@@ -52,6 +54,8 @@ export default function App() {
             <Route path="/produto/:id" element={<Produto />} />
             <Route path="/buscar" element={<Buscar />} />
             <Route path="/carrinho" element={<Carrinho />} />
+            <Route path="/finalizar" element={<Finalizar />} />
+            <Route path="/pedido/:token" element={<Pedido />} />
             <Route path="*" element={<NaoEncontrado />} />
           </Routes>
         </main>

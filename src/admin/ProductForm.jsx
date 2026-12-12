@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CATALOG_FIELDS, COMMON_SIZES, LIMITS, sortSizes } from '../../shared/catalog.js'
 import { api } from './api'
 import Field from './Field'
+import PriceField from './PriceField'
 
 const FIELDS = CATALOG_FIELDS.product
 
@@ -113,24 +114,6 @@ function Photos({ images, edit, onFail }) {
         <p className="adm-hint">Esta peça já tem {LIMITS.photos} fotos. Tire uma para colocar outra.</p>
       )}
     </>
-  )
-}
-
-const money = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 })
-
-// Como nos aplicativos de banco: os números entram pela direita e a vírgula se ajeita sozinha.
-function PriceField({ value, onChange }) {
-  return (
-    <label>
-      Preço em reais
-      <input
-        inputMode="numeric"
-        placeholder="0,00"
-        value={value ? money.format(value / 100) : ''}
-        onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, '').slice(0, 7)))}
-      />
-      <small>Digite só os números, com os centavos. A vírgula entra sozinha.</small>
-    </label>
   )
 }
 

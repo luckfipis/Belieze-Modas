@@ -25,6 +25,29 @@ const SCHEMA = `
     data JSONB NOT NULL,
     published_at TIMESTAMPTZ NOT NULL DEFAULT now()
   );
+  -- Valores em centavos. items é uma cópia das peças como estavam na hora da compra.
+  CREATE TABLE IF NOT EXISTS orders (
+    id SERIAL PRIMARY KEY,
+    token TEXT NOT NULL UNIQUE,
+    items JSONB NOT NULL,
+    discounts JSONB NOT NULL,
+    subtotal INTEGER NOT NULL,
+    shipping INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    customer JSONB NOT NULL,
+    kind TEXT NOT NULL,
+    address JSONB,
+    pay_url TEXT,
+    payment_status TEXT NOT NULL DEFAULT 'new',
+    payment_id TEXT,
+    payment_method TEXT,
+    extra_payment_id TEXT,
+    tracking TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    checked_at TIMESTAMPTZ,
+    paid_at TIMESTAMPTZ,
+    done_at TIMESTAMPTZ
+  );
 `
 
 // PostgreSQL de verdade quando há DATABASE_URL; senão, um PostgreSQL embutido

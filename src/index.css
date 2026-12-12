@@ -912,6 +912,114 @@ main {
   }
 }
 
+/* Finalizar compra e pedido */
+
+.checkout h2 {
+  margin-top: 40px;
+  font-weight: 600;
+}
+
+.checkout h1 + h2 {
+  margin-top: 0;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 24px;
+  max-width: 720px;
+  margin-top: 16px;
+}
+
+/* 16px porque o iPhone dá zoom na tela em campos menores que isso. */
+.fields :is(input, select) {
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin-top: 4px;
+  padding: 0 12px;
+  border: 1px solid #767676;
+  border-radius: 0;
+  background: var(--white);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+
+.fields [aria-invalid='true'] {
+  border-color: #b3001b;
+}
+
+.choices {
+  max-width: 720px;
+  margin-top: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.choices input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--black);
+}
+
+.choices small {
+  display: block;
+  color: var(--grey);
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+
+.order-lines {
+  margin-bottom: 20px;
+}
+
+.cart-summary .form-error {
+  margin: 0 0 12px;
+  color: #b3001b;
+}
+
+.cart-summary .link-underline {
+  min-height: 44px;
+}
+
+.order-status > * + * {
+  margin-top: 16px;
+}
+
+.order-status h1 {
+  padding-bottom: 0;
+}
+
+.order-title {
+  margin-bottom: 8px;
+  font-size: clamp(30px, 4.6vw, 60px);
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.order-status .btn {
+  max-width: 360px;
+}
+
+@media (max-width: 720px) {
+  .fields {
+    grid-template-columns: 1fr;
+  }
+}
+
 .empty {
   display: grid;
   align-content: start;

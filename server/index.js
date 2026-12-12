@@ -1,10 +1,15 @@
 import { createApp } from './app.js'
-import { clientIpHeader, database, distDir, port, production, setupCode, trustProxy } from './config.js'
+import {
+  clientIpHeader, database, distDir, mercadoPagoToken, port, production, setupCode, siteUrl, trustProxy,
+} from './config.js'
 import { openDb } from './db.js'
+import { createMercadoPago } from './mercadopago.js'
 
 const db = await openDb(database)
+const payments = createMercadoPago({ token: mercadoPagoToken, siteUrl })
 const app = createApp({
   db,
+  payments,
   secure: production,
   setupCode,
   requireSetupCode: production,
@@ -17,6 +22,7 @@ const app = createApp({
 const server = app.listen(port, production ? undefined : '127.0.0.1', (err) => {
   if (err) throw err
   console.log(`Servidor da Belieze na porta ${port}`)
+  if (!payments) console.log('Sem a chave do Mercado Pago (MP_ACCESS_TOKEN), a loja não recebe pagamentos.')
 })
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

@@ -11,6 +11,7 @@ const PARTS = [
   { label: 'Textos', keys: ['home', 'info'] },
   { label: 'Peças e abas', keys: ['categories', 'products'] },
   { label: 'Ofertas', keys: ['offers'] },
+  { label: 'Entrega', keys: ['delivery'] },
 ]
 
 const different = (a, b) => PARTS.filter(({ keys }) => keys.some((k) => !same(a[k], b[k])))

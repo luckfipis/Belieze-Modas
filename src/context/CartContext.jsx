@@ -1,9 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { ORDER_LIMITS } from '../../shared/checkout.js'
 import { priceCart } from '../../shared/offers.js'
 import { useSite } from '../lib/site'
 
 const CartContext = createContext(null)
 const STORAGE_KEY = 'belieze:sacola'
+export const LAST_ORDER_KEY = 'belieze:pedido' // pedido feito com a sacola atual
+const limitQty = (qty) => Math.min(qty, ORDER_LIMITS.qty)
 
 // Só guardamos id, tamanho e quantidade. Nome e preço vêm sempre do catálogo,
 // então uma sacola antiga nunca mostra preço desatualizado.
@@ -37,7 +40,7 @@ export function CartProvider({ children }) {
     setEntries((prev) => {
       const exists = prev.some((e) => e.id === product.id && e.size === size)
       if (!exists) return [...prev, { id: product.id, size, qty: 1 }]
-      return prev.map((e) => (e.id === product.id && e.size === size ? { ...e, qty: e.qty + 1 } : e))
+      return prev.map((e) => (e.id === product.id && e.size === size ? { ...e, qty: limitQty(e.qty + 1) } : e))
     })
     setIsOpen(true)
   }
@@ -48,7 +51,18 @@ export function CartProvider({ children }) {
 
   function updateQty(id, size, qty) {
     if (qty < 1) return removeItem(id, size)
-    setEntries((prev) => prev.map((e) => (e.id === id && e.size === size ? { ...e, qty } : e)))
+    setEntries((prev) => prev.map((e) => (e.id === id && e.size === size ? { ...e, qty: limitQty(qty) } : e)))
+  }
+
+  // Esvazia a sacola quando o pedido feito com ela é pago. Reabrir um pedido antigo não mexe na sacola nova.
+  function finishOrder(token) {
+    try {
+      if (localStorage.getItem(LAST_ORDER_KEY) !== token) return
+      localStorage.removeItem(LAST_ORDER_KEY)
+      setEntries([])
+    } catch {
+      // Sem armazenamento, não dá para saber se a sacola é deste pedido.
+    }
   }
 
   // Peça apagada ou escondida some da sacola. Tamanho que acabou continua na lista, com aviso, mas não é cobrado.
@@ -68,7 +82,7 @@ export function CartProvider({ children }) {
 
   return (
     <CartContext.Provider
-      value={{ items, addItem, removeItem, updateQty, ...price, count, isOpen, setIsOpen }}
+      value={{ items, addItem, removeItem, updateQty, finishOrder, ...price, count, isOpen, setIsOpen }}
     >
       {children}
     </CartContext.Provider>

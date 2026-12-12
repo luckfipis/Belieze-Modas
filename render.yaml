@@ -20,6 +20,10 @@ services:
           property: connectionString
       - key: SETUP_CODE
         generateValue: true
+      # O Render pergunta na criação. Quem ainda não tem a chave escreve "depois"
+      # e troca em Environment quando tiver.
+      - key: MP_ACCESS_TOKEN
+        sync: false
       - key: CLIENT_IP_HEADER
         value: CF-Connecting-IP
 
