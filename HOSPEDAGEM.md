@@ -57,6 +57,18 @@ Faça o passo 5 logo. O código só vale enquanto não existe nenhum acesso cria
 - Uma compra de verdade, de valor baixo, aparece em **Pedidos** como paga. Depois devolva o dinheiro pelo aplicativo do Mercado Pago e veja se o pedido muda para “Dinheiro devolvido”
 - A foto continua lá depois de **Manual Deploy > Restart service**
 
+## Proteger as contas
+
+O site está protegido, mas quem entra nestas contas passa por cima dele. Ative a **verificação em duas etapas** em todas:
+
+- GitHub: quem mexe no código muda o site
+- Render: guarda os dados das clientes e a chave do pagamento
+- Mercado Pago: é onde está o dinheiro
+- E-mail da dona: recupera a senha de todas as outras
+- registro.br: controla o endereço da loja
+
+Se a chave do Mercado Pago vazar, gere outra no painel de desenvolvedores e troque no Render. Se o celular da dona sumir, troque a senha do painel em **Senha**.
+
 ## No dia a dia
 
 - **Atualizar o site:** tudo que entra na `main` do GitHub vai para o ar sozinho.

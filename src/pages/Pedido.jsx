@@ -91,7 +91,7 @@ export default function Pedido() {
   )
 }
 
-function message({ status, done, kind, payUrl }, delivery) {
+function message({ status, done, kind, payUrl, pickupInfo }, delivery) {
   const pickup = kind === 'retirada'
   if (status === 'approved' && done) {
     return pickup
@@ -99,7 +99,7 @@ function message({ status, done, kind, payUrl }, delivery) {
       : { title: 'Pedido a caminho', text: 'Já enviamos suas peças.' }
   }
   if (status === 'approved') {
-    return { title: 'Pagamento confirmado', text: pickup ? `Retire em: ${delivery.pickupInfo}` : `Agora vamos preparar o envio. ${delivery.days}` }
+    return { title: 'Pagamento confirmado', text: pickup ? `Retire em: ${pickupInfo}` : `Agora vamos preparar o envio. ${delivery.days}` }
   }
   if (status === 'pending') {
     return { title: 'Aguardando o pagamento', text: 'Assim que o Mercado Pago confirmar, esta página muda sozinha.' }

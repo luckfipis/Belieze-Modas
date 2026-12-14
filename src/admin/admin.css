@@ -583,18 +583,18 @@
   display: none;
 }
 
-/* Pedido não tem prévia nem precisa publicar. */
-.is-orders {
+/* Pedidos e senha não têm prévia. */
+.is-wide {
   grid-template-areas: 'top top' 'form form' 'bar bar';
 }
 
-.is-orders .adm-form {
+.is-wide .adm-form {
   width: 100%;
   max-width: 760px;
   margin: 0 auto;
 }
 
-.is-orders :is(.adm-preview, .adm-preview-toggle) {
+.is-wide :is(.adm-preview, .adm-preview-toggle) {
   display: none;
 }
 
@@ -625,7 +625,7 @@
     visibility: visible;
   }
 
-  .adm-editor:not(.is-orders) .adm-preview-toggle {
+  .adm-editor:not(.is-wide) .adm-preview-toggle {
     display: inline-grid;
   }
 

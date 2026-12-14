@@ -16,11 +16,12 @@ export default function Admin() {
   const load = useCallback(async () => {
     setError('')
     try {
-      const [me, res] = await Promise.all([api('GET', '/me'), fetch('/api/site', { cache: 'no-store' })])
-      if (!res.ok) throw new Error('O site não respondeu. Tente de novo em instantes.')
-      const site = await res.json()
-      setPublished(site)
-      setDraft(site)
+      const me = await api('GET', '/me')
+      if (me.email) {
+        const site = await api('GET', '/site')
+        setPublished(site)
+        setDraft(site)
+      }
       setAccess(me)
     } catch (err) {
       setError(err.message)
@@ -42,7 +43,7 @@ export default function Admin() {
     )
   }
   if (!access) return <p className="adm adm-center">Abrindo o painel…</p>
-  if (!access.email) return <Login access={access} onEnter={setAccess} />
+  if (!access.email) return <Login access={access} onEnter={draft ? setAccess : load} />
 
   return (
     <Editor

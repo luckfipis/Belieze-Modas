@@ -1,6 +1,6 @@
-import { DEFAULT_CATALOG, isImage, parseCatalog, slug } from './catalog.js'
+import { DEFAULT_CATALOG, isImage, parseCatalog, slug, visibleCatalog } from './catalog.js'
 import { DEFAULT_DELIVERY, parseDelivery } from './checkout.js'
-import { DEFAULT_OFFERS, parseOffers } from './offers.js'
+import { DEFAULT_OFFERS, parseOffers, visibleOffers } from './offers.js'
 
 // Conteúdo que a dona da loja edita no painel. Usado pela loja, pelo painel e pelo servidor.
 
@@ -57,6 +57,27 @@ export function upgradeSite(saved) {
 export function repairLink(site) {
   const valid = site.hero.link === 'todos' || site.categories.some((c) => c.id === site.hero.link && !c.hidden)
   return valid ? site : { ...site, hero: { ...site.hero, link: 'todos' } }
+}
+
+// O site sem nada que a dona escondeu ou pausou. É só isto que sai do servidor para quem visita.
+export function publicSite(site) {
+  const shown = visibleCatalog(site)
+  const categories = shown.categories.map((c) => c.id)
+  const products = shown.products.map((p) => p.id)
+  const offers = visibleOffers(site.offers, shown.products).map((o) => ({
+    ...o,
+    categories: o.categories.filter((id) => categories.includes(id)),
+    products: o.products.filter((id) => products.includes(id)),
+  }))
+  const { ship, pickup, days, pickupInfo } = site.delivery
+  return repairLink({
+    ...site,
+    hero: { ...site.hero, offer: offers.some((o) => o.id === site.hero.offer) ? site.hero.offer : null },
+    categories: shown.categories,
+    products: site.products.filter((p) => products.includes(p.id)),
+    offers,
+    delivery: { ...site.delivery, days: ship ? days : '', pickupInfo: pickup ? pickupInfo : '' },
+  })
 }
 
 // Todas as fotos enviadas que o site usa.

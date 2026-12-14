@@ -85,7 +85,7 @@ export function isCpf(value) {
 function readFields(fields, input) {
   const values = {}
   for (const [name, { label, max, optional }] of Object.entries(fields)) {
-    values[name] = text(input?.[name])
+    values[name] = text(input?.[name]).replace(/\s+/g, ' ')
     if (!values[name] && !optional) return { error: `Preencha o campo “${label}”.`, field: name }
     if (values[name].length > max) return { error: `“${label}” pode ter no máximo ${max} letras.`, field: name }
   }
@@ -98,7 +98,7 @@ export function parseBuyer(input, delivery) {
   if (person.error) return person
   const customer = person.values
   if (!/\S\s+\S/.test(customer.name)) return { error: 'Escreva o nome e o sobrenome.', field: 'name' }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) return { error: 'Confira o e-mail.', field: 'email' }
+  if (!/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(customer.email)) return { error: 'Confira o e-mail.', field: 'email' }
   customer.phone = digits(customer.phone).replace(/^55(?=\d{10,11}$)/, '')
   if (!/^[1-9]\d(9\d{8}|[2-5]\d{7})$/.test(customer.phone)) return { error: 'Confira o celular, com DDD.', field: 'phone' }
   if (!isCpf(customer.cpf)) return { error: 'Confira o CPF.', field: 'cpf' }

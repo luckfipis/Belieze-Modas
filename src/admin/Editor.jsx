@@ -10,6 +10,7 @@ import History from './History'
 import OfferForm from './OfferForm'
 import OfferList from './OfferList'
 import Orders from './Orders'
+import PasswordForm from './PasswordForm'
 import Preview from './Preview'
 import ProductForm from './ProductForm'
 import ProductList from './ProductList'
@@ -26,6 +27,8 @@ const TABS = [
   { id: 'texts', label: 'Textos' },
   { id: 'history', label: 'Histórico' },
 ]
+
+const NO_PREVIEW = ['orders', 'password']
 
 // Telas com uma lista onde se abre um item. O id da tela é o nome da lista no site.
 const IS_BLANK = {
@@ -70,7 +73,7 @@ export default function Editor({ draft, setDraft, published, onPublished, onSign
     const isNew = item && !published[tab].some((i) => i.id === item.id)
     if (isNew && item.id !== nextItem && IS_BLANK[tab](item)) removeItem()
     setTab(nextTab)
-    if (nextTab === 'orders') setPreviewOpen(false) // pedido não tem prévia
+    if (NO_PREVIEW.includes(nextTab)) setPreviewOpen(false)
     setItemId(nextItem)
   }
 
@@ -124,7 +127,7 @@ export default function Editor({ draft, setDraft, published, onPublished, onSign
     }
   }
 
-  const look = previewOpen ? ' is-preview' : tab === 'orders' ? ' is-orders' : ''
+  const look = previewOpen ? ' is-preview' : NO_PREVIEW.includes(tab) ? ' is-wide' : ''
 
   return (
     <div className={`adm adm-editor${look}`}>
@@ -133,6 +136,7 @@ export default function Editor({ draft, setDraft, published, onPublished, onSign
         <a href="/" target="_blank" rel="noreferrer">
           Abrir o site
         </a>
+        <button onClick={() => go('password')}>Senha</button>
         <button onClick={signOut}>Sair</button>
       </header>
 
@@ -194,6 +198,7 @@ export default function Editor({ draft, setDraft, published, onPublished, onSign
           />
         )}
         {tab === 'orders' && <Orders onFail={fail} />}
+        {tab === 'password' && <PasswordForm onSignedOut={onSignedOut} />}
         {tab === 'delivery' && (
           <DeliveryForm delivery={draft.delivery} edit={(change) => editPart('delivery', change)} />
         )}

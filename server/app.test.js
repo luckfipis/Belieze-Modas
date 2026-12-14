@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import sharp from 'sharp'
 import { newCategory, newProduct, visibleCatalog } from '../shared/catalog.js'
-import { DEFAULT_SITE, repairLink } from '../shared/site.js'
+import { DEFAULT_SITE, publicSite, repairLink } from '../shared/site.js'
 import { createApp } from './app.js'
 import { openDb } from './db.js'
 
@@ -37,7 +37,7 @@ after(async () => {
 })
 
 test('sem nada publicado, a loja recebe o conteúdo padrão', async () => {
-  assert.deepEqual(await (await call('GET', '/api/site')).json(), DEFAULT_SITE)
+  assert.deepEqual(await (await call('GET', '/api/site')).json(), publicSite(DEFAULT_SITE))
 })
 
 test('sem login ninguém edita', async () => {

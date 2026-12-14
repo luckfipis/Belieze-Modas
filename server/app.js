@@ -3,12 +3,11 @@ import { join } from 'node:path'
 import express from 'express'
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import { buildOrder, canDeliver, parseBuyer } from '../shared/checkout.js'
-import { DEFAULT_SITE, imagesOf, parseSite, upgradeSite } from '../shared/site.js'
-import { checkPassword, currentAdmin, endSession, hashPassword, sameText, startSession } from './auth.js'
+import { DEFAULT_SITE, imagesOf, parseSite, publicSite, upgradeSite } from '../shared/site.js'
+import { checkPassword, createAuth, hashPassword, sameText } from './auth.js'
 import { prepareImage } from './images.js'
 import { applyPayment, createOrder, refreshOrder } from './orders.js'
-
-const MIN_PASSWORD = 10
+import { allowInlineScript, cleanJson, passwordProblem, protectHeaders, refuseOtherSites } from './security.js'
 
 // Usado quando o e-mail não existe, para a resposta demorar o mesmo tempo.
 const DUMMY_HASH = await hashPassword('ninguem')
@@ -26,13 +25,11 @@ export function createApp({
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', trustProxy)
-  app.use((req, res, next) => {
-    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN' })
-    next()
-  })
+  app.use(protectHeaders(secure))
 
-  const json = express.json({ limit: '50kb' })
-  const jsonSite = express.json({ limit: '2mb' }) // cabe o catálogo inteiro
+  const auth = createAuth(db, secure)
+  const json = express.json({ limit: '50kb', reviver: cleanJson })
+  const jsonSite = express.json({ limit: '2mb', reviver: cleanJson }) // cabe o catálogo inteiro
   const limiter = (options) =>
     rateLimit({
       windowMs: 15 * 60 * 1000,
@@ -44,18 +41,46 @@ export function createApp({
       ...options,
     })
   const limitLogin = limiter({ limit: 10, skipSuccessfulRequests: true })
+  // Quem ataca com muitos endereços ao mesmo tempo escapa do limite acima. Este soma todos.
+  const limitStrangers = limiter({
+    limit: 50,
+    skipSuccessfulRequests: true,
+    keyGenerator: () => 'todos',
+    skip: (req) => auth.isKnownDevice(req),
+  })
   const limitOrders = limiter({ limit: 20 })
-  const limitNotices = limiter({ limit: 3000 })
+  const limitNotices = limiter({ limit: 300 })
+  const busy = { windowMs: 5 * 60 * 1000, message: { error: 'Muitos acessos seguidos. Espere alguns minutos.' } }
+  // Folgados, porque muitas clientes de celular podem dividir o mesmo endereço da operadora.
+  const limitImages = limiter({ ...busy, limit: 5000 })
+  const limitApi = limiter({ ...busy, limit: 1500, skip: (req) => req.path.startsWith('/images/') })
+  app.use('/api', limitApi, refuseOtherSites)
+  app.use('/api/admin', (req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    next()
+  })
 
   async function requireAdmin(req, res, next) {
-    req.admin = await currentAdmin(db, req)
+    req.admin = await auth.currentAdmin(req)
     if (!req.admin) return res.status(401).json({ error: 'Entre de novo para continuar.' })
     next()
   }
 
+  // Tudo o que a dona vê no painel, inclusive o que está escondido.
   async function currentSite() {
     const [row] = await db.query('SELECT data FROM site_versions ORDER BY id DESC LIMIT 1')
     return row ? upgradeSite(row.data) : DEFAULT_SITE
+  }
+
+  // O que qualquer pessoa pode ver. Guardado até a próxima publicação, para aguentar muitas visitas.
+  let shown = { version: null }
+  async function shownSite() {
+    const [{ version }] = await db.query('SELECT COALESCE(max(id), 0) AS version FROM site_versions')
+    if (shown.version !== version) {
+      const site = publicSite(await currentSite())
+      shown = { version, site, images: new Set(imagesOf(site)) }
+    }
+    return shown
   }
 
   async function hasAdmin() {
@@ -68,18 +93,21 @@ export function createApp({
   // Loja
 
   app.get('/api/site', async (req, res) => {
-    res.set('Cache-Control', 'no-cache').json(await currentSite())
+    res.set('Cache-Control', 'no-cache').json((await shownSite()).site)
   })
 
   // Com /pequena no fim, vem a versão leve, para as listas de peças.
-  app.get(['/api/images/:id', '/api/images/:id/pequena'], async (req, res) => {
+  app.get(['/api/images/:id', '/api/images/:id/pequena'], limitImages, async (req, res) => {
     const column = req.path.endsWith('/pequena') ? 'COALESCE(small, data)' : 'data'
-    const [image] = /^\d{1,9}$/.test(req.params.id)
+    // Foto que não está na loja só aparece para quem entrou no painel.
+    const isPublic = (await shownSite()).images.has(`/api/images/${req.params.id}`)
+    const allowed = isPublic || (await auth.currentAdmin(req)) !== null
+    const [image] = allowed && /^\d{1,9}$/.test(req.params.id)
       ? await db.query(`SELECT ${column} AS data FROM images WHERE id = $1`, [Number(req.params.id)])
       : []
     if (!image) return res.status(404).end()
     // Uma foto nunca muda depois de enviada, então o navegador pode guardar para sempre.
-    res.set('Cache-Control', 'public, max-age=31536000, immutable').type('webp').send(Buffer.from(image.data))
+    res.set('Cache-Control', `${isPublic ? 'public' : 'private'}, max-age=31536000, immutable`).type('webp').send(Buffer.from(image.data))
   })
 
   // Compra
@@ -115,6 +143,7 @@ export function createApp({
   // Quem tem o endereço do pedido vê a situação dele, mas não CPF, contato nem endereço de entrega.
   app.get('/api/pedidos/:token', async (req, res) => {
     const { token } = req.params
+    if (!/^[\w-]{32}$/.test(token)) return res.status(404).json({ error: 'Não encontramos esse pedido.' })
     await refreshOrder(db, payments, token).catch((err) => console.error(err))
     const [o] = await db.query(
       `SELECT *, created_at > now() - interval '1 day' AS open FROM orders WHERE token = $1`,
@@ -127,6 +156,7 @@ export function createApp({
       id, items, discounts, subtotal, shipping, total, kind, tracking,
       status: o.payment_status,
       done: o.done_at !== null,
+      pickupInfo: kind === 'retirada' ? (await currentSite()).delivery.pickupInfo : '',
       payUrl: unpaid && o.open ? o.pay_url : null,
     })
   })
@@ -146,7 +176,7 @@ export function createApp({
   // Acesso ao painel
 
   app.get('/api/admin/me', async (req, res) => {
-    const admin = await currentAdmin(db, req)
+    const admin = await auth.currentAdmin(req)
     if (admin) return res.json({ email: admin.email })
     const needsSetup = !(await hasAdmin())
     res.json({ needsSetup, needsCode: needsSetup && requireSetupCode })
@@ -160,32 +190,52 @@ export function createApp({
       return res.status(403).json({ error: 'Código de instalação incorreto.' })
     }
     if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: 'Digite um e-mail válido.' })
-    if (password.length < MIN_PASSWORD) {
-      return res.status(400).json({ error: `A senha precisa ter pelo menos ${MIN_PASSWORD} letras ou números.` })
-    }
-    const [admin] = await db.query('INSERT INTO admins (email, password_hash) VALUES ($1, $2) RETURNING id', [
-      email.toLowerCase(),
-      await hashPassword(password),
-    ])
-    await startSession(db, res, admin.id, secure)
+    const problem = passwordProblem(password, email)
+    if (problem) return res.status(400).json({ error: problem })
+    // O id fixo garante um acesso só, mesmo com dois pedidos no mesmo instante.
+    const [admin] = await db.query(
+      'INSERT INTO admins (id, email, password_hash) VALUES (1, $1, $2) ON CONFLICT DO NOTHING RETURNING *',
+      [email.toLowerCase(), await hashPassword(password)]
+    )
+    if (!admin) return res.status(409).json({ error: 'O acesso já foi criado. Entre com e-mail e senha.' })
+    await auth.startSession(res, admin)
     res.status(201).json({ email: email.toLowerCase() })
   })
 
-  app.post('/api/admin/login', limitLogin, json, async (req, res) => {
+  app.post('/api/admin/login', limitLogin, limitStrangers, json, async (req, res) => {
     const { email, password } = readStrings(req.body)
     const [admin] = await db.query('SELECT * FROM admins WHERE email = $1', [email.toLowerCase()])
     const valid = await checkPassword(password, admin?.password_hash ?? DUMMY_HASH)
     if (!admin || !valid) return res.status(401).json({ error: 'E-mail ou senha incorretos.' })
-    await startSession(db, res, admin.id, secure)
+    await auth.startSession(res, admin)
+    res.json({ email: admin.email })
+  })
+
+  // Trocar a senha também tira do painel todos os outros aparelhos.
+  app.post('/api/admin/password', requireAdmin, limitLogin, json, async (req, res) => {
+    const { password, next } = readStrings(req.body)
+    if (!(await checkPassword(password, req.admin.password_hash))) {
+      return res.status(400).json({ error: 'A senha atual não confere.' })
+    }
+    const problem = passwordProblem(next, req.admin.email)
+    if (problem) return res.status(400).json({ error: problem })
+    const [admin] = await db.query('UPDATE admins SET password_hash = $2 WHERE id = $1 RETURNING *', [
+      req.admin.id,
+      await hashPassword(next),
+    ])
+    await db.query('DELETE FROM sessions WHERE admin_id = $1', [admin.id])
+    await auth.startSession(res, admin)
     res.json({ email: admin.email })
   })
 
   app.post('/api/admin/logout', async (req, res) => {
-    await endSession(db, req, res)
+    await auth.endSession(req, res)
     res.status(204).end()
   })
 
   // Edição
+
+  app.get('/api/admin/site', requireAdmin, async (req, res) => res.json(await currentSite()))
 
   app.post(
     '/api/admin/images',
@@ -236,7 +286,7 @@ export function createApp({
     const rows = await db.query(
       `SELECT * FROM orders ORDER BY (payment_status = 'approved' AND done_at IS NULL) DESC, id DESC LIMIT 300`
     )
-    res.set('Cache-Control', 'no-store').json({ ready: payments !== null, orders: rows.map(forPanel) })
+    res.json({ ready: payments !== null, orders: rows.map(forPanel) })
 
     // Confere os não pagos recentes, caso algum aviso do Mercado Pago tenha se perdido.
     const recent = Date.now() - 2 * 24 * 60 * 60 * 1000
@@ -270,8 +320,8 @@ export function createApp({
     const html = readFileSync(join(distDir, 'index.html'), 'utf8')
     app.get(['/', '/index.html'], async (req, res) => {
       // O conteúdo já vai junto com a página, para a foto antiga não piscar antes da nova.
-      const data = JSON.stringify(await currentSite()).replace(/</g, '\\u003c')
-      const page = html.replace('</head>', () => `<script>window.__SITE__=${data}</script></head>`)
+      const data = JSON.stringify((await shownSite()).site).replace(/</g, '\\u003c')
+      const page = html.replace('</head>', () => `<script nonce="${allowInlineScript(res)}">window.__SITE__=${data}</script></head>`)
       res.set('Cache-Control', 'no-cache').type('html').send(page)
     })
     // O nome desses arquivos muda a cada versão, então o navegador pode guardar para sempre.
@@ -302,5 +352,5 @@ const forPanel = (o) => ({
 
 function readStrings(body) {
   const text = (value) => (typeof value === 'string' ? value : '')
-  return { email: text(body?.email).trim(), password: text(body?.password), code: text(body?.code).trim() }
+  return { email: text(body?.email).trim(), password: text(body?.password), next: text(body?.next), code: text(body?.code).trim() }
 }

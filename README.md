@@ -60,6 +60,14 @@ A cliente paga na página do Mercado Pago (Checkout Pro), então nenhum dado de 
 
 As regras estão em `shared/checkout.js`, `server/orders.js` e `server/mercadopago.js`. No seu computador, o Mercado Pago não consegue avisar a loja nem trazer a cliente de volta sozinho: depois de pagar, abra a página do pedido.
 
+## Segurança
+
+- **Painel:** senha fraca é recusada, e trocar a senha tira os outros aparelhos. Dez erros por visitante, ou 50 somando todos, travam o login por 15 minutos; o aparelho em que a dona já entrou não conta nos 50.
+- **Página:** só roda os scripts da própria loja. Se um serviço novo for usado (Google Analytics, por exemplo), o endereço dele precisa entrar em `server/security.js`, senão o navegador bloqueia.
+- **Visitantes:** recebem só o que está à venda. Peça escondida, oferta pausada e foto não publicada ficam no painel.
+- **Outros sites:** não conseguem mandar nada para cá com a sessão da dona.
+- `server/security.test.js` repete os ataques que já funcionaram um dia. Rode `npm test` e `npm audit` antes de cada atualização.
+
 ## Produtos e fotos
 
 São cadastrados no painel e ficam no banco, com o preço em centavos. Fotos em pé (2:3) encaixam sem corte. Sem foto, a loja mostra um desenho da peça. O catálogo de exemplo, usado até a primeira publicação, está em `shared/catalog.js`.
