@@ -1,12 +1,12 @@
 import { DEFAULT_CATALOG, isImage, parseCatalog, slug, visibleCatalog } from './catalog.js'
-import { DEFAULT_DELIVERY, parseDelivery } from './checkout.js'
+import { DEFAULT_DELIVERY, isEmail, parseDelivery } from './checkout.js'
 import { DEFAULT_OFFERS, parseOffers, visibleOffers } from './offers.js'
 
 // Conteúdo que a dona da loja edita no painel. Usado pela loja, pelo painel e pelo servidor.
 
 export const DEFAULT_SITE = {
   hero: {
-    image: null, // null = foto que vem com o site (src/assets/promo-banner.jpg)
+    image: null, // null = foto que vem com o site (src/assets/promo-banner.webp)
     focusX: 46, // ponto da foto que nunca pode ser cortado, em %
     focusY: 6,
     tone: 'dark', // cor do logo e do menu por cima da foto
@@ -17,12 +17,16 @@ export const DEFAULT_SITE = {
     link: 'todos', // 'todos' ou o id de uma aba
   },
   home: {
-    title: 'Peças que ficam com você',
-    text: 'Roupa feminina pensada para o dia a dia e para os momentos que merecem um brilho a mais.',
+    title: 'Roupa para o dia a dia e para sair',
+    text: 'Vestidos, blusas, calças e conjuntos femininos. Veja a coleção e escolha o seu tamanho.',
   },
   info: {
     exchanges: 'Em até 7 dias',
     payment: 'PIX e cartão',
+    company: '',
+    address: '',
+    email: '',
+    whatsapp: '',
   },
   ...DEFAULT_CATALOG,
   offers: DEFAULT_OFFERS,
@@ -43,14 +47,22 @@ export const FIELDS = {
   info: {
     exchanges: { label: 'Trocas', max: 60, required: true },
     payment: { label: 'Formas de pagamento', max: 60, required: true },
+    company: { label: 'Nome da empresa e CNPJ', max: 80 },
+    address: { label: 'Endereço da loja', max: 80 },
+    email: { label: 'E-mail para as clientes', max: 80 },
+    whatsapp: { label: 'WhatsApp com DDD', max: 20 },
   },
 }
 
-// Completa o que foi publicado antes de existirem peças, abas, ofertas e entrega no painel.
+// Completa o que foi publicado antes de existirem peças, abas, ofertas, entrega e contato no painel.
 // Naquela época o botão da foto guardava o nome da aba ("Calças"), não o id ("calcas").
 export function upgradeSite(saved) {
   const site = { ...DEFAULT_SITE, offers: [], ...saved }
-  return { ...site, hero: { offer: null, ...site.hero, link: slug(site.hero.link) } }
+  return {
+    ...site,
+    hero: { offer: null, ...site.hero, link: slug(site.hero.link) },
+    info: { ...DEFAULT_SITE.info, ...site.info },
+  }
 }
 
 // O botão da foto não pode levar para uma aba apagada ou escondida.
@@ -100,6 +112,12 @@ export function parseSite(input) {
       if (value.length > max) return { error: `“${label}” pode ter no máximo ${max} letras.`, where }
       site[section][name] = value
     }
+  }
+
+  const { email, whatsapp } = site.info
+  if (email && !isEmail(email)) return { error: 'Confira o e-mail para as clientes.', where: { tab: 'texts' } }
+  if (whatsapp && !/^(55)?\d{10,11}$/.test(whatsapp.replace(/\D/g, ''))) {
+    return { error: 'Confira o WhatsApp. Escreva com o DDD.', where: { tab: 'texts' } }
   }
 
   const catalog = parseCatalog(input)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import defaultImage from '../assets/promo-banner.jpg'
+import defaultImage from '../assets/promo-banner.webp'
 import { offerTitle } from '../../shared/offers.js'
 import { FIELDS } from '../../shared/site.js'
 import { api } from './api'

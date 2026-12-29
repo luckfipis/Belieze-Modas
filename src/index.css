@@ -1043,6 +1043,15 @@ main {
   padding-inline: 40px;
 }
 
+.prose {
+  max-width: calc(64ch + 2 * var(--gutter));
+}
+
+.prose h2 {
+  margin-top: 16px;
+  font-weight: 600;
+}
+
 /* Rodapé */
 
 .footer {
@@ -1051,7 +1060,7 @@ main {
 
 .footer-cols {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 40px 24px;
 }
 
@@ -1060,10 +1069,12 @@ main {
   font-weight: 600;
 }
 
-.footer nav a {
+.footer a {
   display: block;
   width: fit-content;
+  max-width: 100%;
   padding: 4px 0;
+  overflow-wrap: anywhere;
 }
 
 .footer a:hover {

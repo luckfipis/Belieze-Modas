@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import sharp from 'sharp'
 import { newCategory, newProduct, visibleCatalog } from '../shared/catalog.js'
-import { DEFAULT_SITE, publicSite, repairLink } from '../shared/site.js'
+import { DEFAULT_SITE, parseSite, publicSite, repairLink, upgradeSite } from '../shared/site.js'
 import { createApp } from './app.js'
 import { openDb } from './db.js'
 
@@ -251,4 +251,25 @@ test('na hospedagem, o limite de tentativas é por visitante', async () => {
   assert.equal(await attempt('203.0.113.2'), 401)
   s.close()
   s.closeAllConnections()
+})
+
+test('dados de contato: opcionais, conferidos e vazios no que foi publicado antes deles', () => {
+  const info = (extra) => parseSite({ ...DEFAULT_SITE, info: { ...DEFAULT_SITE.info, ...extra } })
+  assert.equal(info({}).error, undefined)
+  assert.equal(info({ email: 'loja@exemplo.test', whatsapp: '(11) 98888-7777' }).error, undefined)
+  assert.equal(info({ whatsapp: '+55 11 98888-7777' }).error, undefined)
+  assert.match(info({ email: 'loja' }).error, /e-mail/)
+  assert.match(info({ whatsapp: '98888-7777' }).error, /WhatsApp/)
+
+  const old = upgradeSite({ ...DEFAULT_SITE, info: { exchanges: '7 dias', payment: 'PIX' } })
+  assert.equal(old.info.whatsapp, '')
+  assert.equal(parseSite(old).error, undefined)
+})
+
+test('endereço digitado sem o # leva para a loja', async () => {
+  const goes = async (path) => (await fetch(base + path, { redirect: 'manual' })).headers.get('location')
+  assert.equal(await goes('/produto/1'), '/#/produto/1')
+  assert.equal(await goes('/admin'), '/#/admin')
+  assert.equal(await goes('//outro.site'), null)
+  assert.equal((await fetch(base + '/api/nada')).status, 404)
 })

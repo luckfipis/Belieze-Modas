@@ -220,6 +220,11 @@ export default function Finalizar() {
           {sending ? 'Abrindo o pagamento…' : 'Ir para o pagamento'}
         </button>
         <p>Você paga com PIX ou cartão na página do Mercado Pago. A loja não vê os dados do seu cartão.</p>
+        <p>
+          <Link to="/privacidade" className="link-underline">
+            O que a loja faz com os seus dados
+          </Link>
+        </p>
       </aside>
     </form>
   )

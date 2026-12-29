@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { offerScope, offerTitle } from '../../shared/offers.js'
-import defaultImage from '../assets/promo-banner.jpg'
+import defaultImage from '../assets/promo-banner.webp'
 import { categoryPath, offerPath, useSite } from '../lib/site'
 
 export default function PromoBanner() {

@@ -20,6 +20,7 @@ export function createApp({
   requireSetupCode = false,
   trustProxy = 0,
   clientIpHeader = '',
+  siteUrl = '',
   distDir,
 }) {
   const app = express()
@@ -315,13 +316,18 @@ export function createApp({
   app.get('/admin', (req, res) => res.redirect('/#/admin'))
   // O Mercado Pago não aceita endereço com #, então a volta do pagamento passa por aqui.
   app.get('/pedido/:token', (req, res) => res.redirect(`/#/pedido/${encodeURIComponent(req.params.token)}`))
+  // Quem digita o endereço sem o # chega na página certa, ou na de página não encontrada da loja.
+  app.get(/^\/[\w/-]+$/, (req, res) => res.redirect(`/#${req.path}`))
 
   if (distDir && existsSync(join(distDir, 'index.html'))) {
     const html = readFileSync(join(distDir, 'index.html'), 'utf8')
     app.get(['/', '/index.html'], async (req, res) => {
       // O conteúdo já vai junto com a página, para a foto antiga não piscar antes da nova.
-      const data = JSON.stringify((await shownSite()).site).replace(/</g, '\\u003c')
-      const page = html.replace('</head>', () => `<script nonce="${allowInlineScript(res)}">window.__SITE__=${data}</script></head>`)
+      const { site } = await shownSite()
+      const data = JSON.stringify(site).replace(/</g, '\\u003c')
+      // A foto que aparece quando alguém manda o link da loja no WhatsApp.
+      const photo = siteUrl && site.hero.image ? `<meta property="og:image" content="${siteUrl}${site.hero.image}/pequena" />` : ''
+      const page = html.replace('</head>', () => `${photo}<script nonce="${allowInlineScript(res)}">window.__SITE__=${data}</script></head>`)
       res.set('Cache-Control', 'no-cache').type('html').send(page)
     })
     // O nome desses arquivos muda a cada versão, então o navegador pode guardar para sempre.

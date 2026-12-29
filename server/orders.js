@@ -3,11 +3,13 @@ import { randomBytes } from 'node:crypto'
 // Pedido não pago guarda dados pessoais à toa, então some depois deste prazo.
 const KEEP_UNPAID_DAYS = 30
 
-export async function createOrder(db, { order, customer, kind, address }) {
-  await db.query(
-    `DELETE FROM orders WHERE payment_status IN ('new', 'rejected') AND created_at < now() - $1 * interval '1 day'`,
+export const deleteUnpaid = (db) =>
+  db.query(
+    `DELETE FROM orders WHERE payment_status NOT IN ('approved', 'refunded') AND created_at < now() - $1 * interval '1 day'`,
     [KEEP_UNPAID_DAYS]
   )
+
+export async function createOrder(db, { order, customer, kind, address }) {
   // O código faz parte do endereço do pedido e é a única coisa que a cliente precisa para ver a situação.
   const token = randomBytes(24).toString('base64url')
   const [{ id }] = await db.query(

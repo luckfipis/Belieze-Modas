@@ -4,6 +4,7 @@ import {
 } from './config.js'
 import { openDb } from './db.js'
 import { createMercadoPago } from './mercadopago.js'
+import { deleteUnpaid } from './orders.js'
 
 const db = await openDb(database)
 const payments = createMercadoPago({ token: mercadoPagoToken, siteUrl })
@@ -15,6 +16,7 @@ const app = createApp({
   requireSetupCode: production,
   trustProxy,
   clientIpHeader,
+  siteUrl,
   distDir,
 })
 
@@ -24,6 +26,10 @@ const server = app.listen(port, production ? undefined : '127.0.0.1', (err) => {
   console.log(`Servidor da Belieze na porta ${port}`)
   if (!payments) console.log('Sem a chave do Mercado Pago (MP_ACCESS_TOKEN), a loja não recebe pagamentos.')
 })
+
+const cleanUp = () => deleteUnpaid(db).catch((err) => console.error(err))
+cleanUp()
+setInterval(cleanUp, 24 * 60 * 60 * 1000).unref()
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, () => {

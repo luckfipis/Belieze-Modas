@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import defaultImage from '../assets/promo-banner.jpg'
+import defaultImage from '../assets/promo-banner.webp'
 import { api } from './api'
 import { same } from './same'
 

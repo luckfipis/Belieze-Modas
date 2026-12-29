@@ -6,6 +6,7 @@ import { DEFAULT_SITE } from '../shared/site.js'
 import { createApp } from './app.js'
 import { openDb } from './db.js'
 import { createMercadoPago } from './mercadopago.js'
+import { deleteUnpaid } from './orders.js'
 
 const DELIVERY = { ship: true, price: 2000, freeFrom: 50000, days: '5 a 10 dias', pickup: true, pickupInfo: 'Rua A, 1' }
 const BUYER = {
@@ -220,10 +221,11 @@ test('painel: só com login, só envia pedido pago e avisa pagamento em dobro', 
 })
 
 test('pedido não pago com mais de 30 dias é apagado; pago fica', async () => {
-  const [old, paid] = [await newOrder(), await newOrder()]
+  const [old, waiting, paid] = [await newOrder(), await newOrder(), await newOrder()]
   await notify(pay(paid).id)
-  await db.query(`UPDATE orders SET created_at = now() - interval '31 days' WHERE token = ANY($1::text[])`, [[old, paid]])
-  await newOrder()
-  const rows = await db.query('SELECT token FROM orders WHERE token = ANY($1::text[])', [[old, paid]])
+  await db.query(`UPDATE orders SET created_at = now() - interval '31 days' WHERE token = ANY($1::text[])`, [[old, waiting, paid]])
+  await db.query(`UPDATE orders SET payment_status = 'pending' WHERE token = $1`, [waiting])
+  await deleteUnpaid(db)
+  const rows = await db.query('SELECT token FROM orders WHERE token = ANY($1::text[])', [[old, waiting, paid]])
   assert.deepEqual(rows.map((r) => r.token), [paid])
 })

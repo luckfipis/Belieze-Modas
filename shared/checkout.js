@@ -71,6 +71,8 @@ export const ADDRESS_FIELDS = {
   state: { label: 'Estado', max: 2, autoComplete: 'address-level1' },
 }
 
+export const isEmail = (value) => /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(value)
+
 export function isCpf(value) {
   const n = digits(value)
   if (n.length !== 11 || /^(\d)\1+$/.test(n)) return false
@@ -98,7 +100,7 @@ export function parseBuyer(input, delivery) {
   if (person.error) return person
   const customer = person.values
   if (!/\S\s+\S/.test(customer.name)) return { error: 'Escreva o nome e o sobrenome.', field: 'name' }
-  if (!/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(customer.email)) return { error: 'Confira o e-mail.', field: 'email' }
+  if (!isEmail(customer.email)) return { error: 'Confira o e-mail.', field: 'email' }
   customer.phone = digits(customer.phone).replace(/^55(?=\d{10,11}$)/, '')
   if (!/^[1-9]\d(9\d{8}|[2-5]\d{7})$/.test(customer.phone)) return { error: 'Confira o celular, com DDD.', field: 'phone' }
   if (!isCpf(customer.cpf)) return { error: 'Confira o CPF.', field: 'cpf' }

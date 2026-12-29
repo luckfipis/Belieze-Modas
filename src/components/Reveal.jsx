@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-// Envolve qualquer seção e aplica um fade + leve subida quando ela entra na tela.
+// Envolve qualquer seção e aplica um fade + leve subida na primeira vez que ela entra na tela.
 export default function Reveal({ children, delay = 0 }) {
   const ref = useRef(null)
   const [visible, setVisible] = useState(false)
@@ -11,7 +11,9 @@ export default function Reveal({ children, delay = 0 }) {
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        setVisible(entry.isIntersecting)
+        if (!entry.isIntersecting) return
+        setVisible(true)
+        observer.disconnect()
       },
       { threshold: 0.15 }
     )

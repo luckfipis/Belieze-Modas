@@ -29,7 +29,7 @@ Em `/admin`. Na primeira vez, o painel pede para criar o e-mail e a senha de ace
 - **Abas:** criar, renomear, ordenar, esconder (as peças da aba somem junto) e apagar
 - **Ofertas:** "3 peças = 25% OFF", com quantidade, porcentagem e peças escolhidas no painel. O desconto entra sozinho na sacola, e a foto principal pode anunciar a oferta com o texto sempre igual à regra
 - **Entrega:** valor único para o Brasil todo, entrega grátis a partir de um valor, prazo e retirada na loja. Enquanto nada estiver marcado, ninguém consegue comprar
-- **Textos:** frase da home e avisos de troca e pagamento
+- **Textos:** frase da home, avisos de troca e pagamento, e os dados da loja no fim da página (empresa, CNPJ, endereço, e-mail e WhatsApp)
 - **Histórico:** traz de volta a foto, os textos, as peças ou as ofertas de uma versão anterior, cada parte separada
 
 O painel marca tamanho esgotado, mas não conta quantidade em estoque. Se duas pessoas editarem ao mesmo tempo, vale quem publicar por último; a outra versão fica no histórico.
@@ -74,7 +74,8 @@ São cadastrados no painel e ficam no banco, com o preço em centavos. Fotos em 
 
 ## O que falta pra virar loja de verdade
 
-1. **Chave do Mercado Pago** — colocar a da dona da loja e fazer uma compra de teste
-2. **Peças reais** — as 8 atuais são exemplos, sem foto
-3. **Frete por CEP** — hoje a entrega tem um valor só para o Brasil todo
-4. **Google Analytics** — adicionar o script de rastreamento quando o site for para produção
+1. **Dados da loja** — preencher empresa, CNPJ, endereço e e-mail em Textos. O Decreto 7.962/2013 exige isso de quem vende pela internet
+2. **Chave do Mercado Pago** — colocar a da dona da loja e fazer uma compra de teste
+3. **Peças reais** — as 8 atuais são exemplos, sem foto
+4. **Frete por CEP** — hoje a entrega tem um valor só para o Brasil todo
+5. **Google Analytics** — adicionar o script de rastreamento quando o site for para produção
