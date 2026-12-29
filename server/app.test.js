@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import sharp from 'sharp'
 import { newCategory, newProduct, visibleCatalog } from '../shared/catalog.js'
@@ -266,10 +269,52 @@ test('dados de contato: opcionais, conferidos e vazios no que foi publicado ante
   assert.equal(parseSite(old).error, undefined)
 })
 
-test('endereço digitado sem o # leva para a loja', async () => {
-  const goes = async (path) => (await fetch(base + path, { redirect: 'manual' })).headers.get('location')
-  assert.equal(await goes('/produto/1'), '/#/produto/1')
-  assert.equal(await goes('/admin'), '/#/admin')
-  assert.equal(await goes('//outro.site'), null)
-  assert.equal((await fetch(base + '/api/nada')).status, 404)
+test('cada página tem nome, descrição e foto para o WhatsApp e o Google', async (t) => {
+  const dist = mkdtempSync(join(tmpdir(), 'belieze-'))
+  writeFileSync(join(dist, 'index.html'), '<head><title>Belieze</title></head>')
+  const pages = await openDb({})
+  const [first, second, ...others] = DEFAULT_SITE.products
+  const site = {
+    ...DEFAULT_SITE,
+    hero: { ...DEFAULT_SITE.hero, image: '/api/images/9' },
+    products: [
+      { ...first, name: 'Vestido "Sol" </title><script>$&', description: '', images: ['/api/images/7', '/api/images/8'] },
+      { ...second, hidden: true },
+      ...others,
+    ],
+  }
+  await pages.query('INSERT INTO site_versions (data) VALUES ($1)', [JSON.stringify(site)])
+  const s = await listen(createApp({ db: pages, siteUrl: 'https://loja.test', distDir: dist }))
+  t.after(async () => {
+    s.close()
+    s.closeAllConnections()
+    await pages.close()
+    rmSync(dist, { recursive: true })
+  })
+  const open = async (path) => {
+    const res = await fetch(urlOf(s) + path)
+    return { status: res.status, html: await res.text(), csp: res.headers.get('content-security-policy') }
+  }
+
+  const piece = await open(`/produto/${first.id}?fbclid=1`)
+  assert.equal(piece.status, 200)
+  assert.ok(piece.html.includes('<title>Vestido &#34;Sol&#34; &#60;/title&#62;&#60;script&#62;$&#38; | Belieze</title>'))
+  assert.ok(piece.html.includes('<meta property="og:image" content="https://loja.test/api/images/7/pequena" />'))
+  assert.equal(piece.html.match(/<script/g).length, 1)
+  assert.ok(piece.csp.includes(`'nonce-${piece.html.match(/nonce="([^"]+)"/)[1]}'`))
+
+  const home = await open('/')
+  assert.ok(home.html.includes('/api/images/9/pequena'))
+  assert.ok(!home.html.includes('noindex'))
+  assert.match((await open('/catalogo/calcas')).html, /<title>Calças \| Belieze/)
+  assert.match((await open('/oferta/1')).html, /<title>3 peças = 25% OFF/)
+  for (const path of ['/pedido/abc', '/admin', '/Admin/', '/carrinho']) {
+    const page = await open(path)
+    assert.equal(page.status, 200, path)
+    assert.ok(page.html.includes('noindex'), path)
+  }
+  for (const path of ['/nada', `/produto/${second.id}`, '/produto/1/2', '/catalogo/nada', '/constructor', '/assets/velho.js', '/api/nada']) {
+    assert.equal((await open(path)).status, 404, path)
+  }
+  assert.equal((await open('/produto/%zz')).status, 400)
 })

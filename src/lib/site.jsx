@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { visibleCatalog } from '../../shared/catalog.js'
 import { visibleOffers } from '../../shared/offers.js'
 import { DEFAULT_SITE } from '../../shared/site.js'
@@ -9,11 +10,12 @@ const SiteContext = createContext(null)
 const isPreview = new URLSearchParams(window.location.search).has('previa') && window.parent !== window
 
 export function SiteProvider({ children }) {
+  const navigate = useNavigate()
   // Em produção o conteúdo já vem dentro da página (window.__SITE__).
   const [site, setSite] = useState(isPreview ? null : window.__SITE__ ?? null)
 
   useEffect(() => {
-    if (isPreview) return listenToPanel(setSite)
+    if (isPreview) return listenToPanel(setSite, navigate)
     if (window.__SITE__) return
 
     fetch('/api/site')
@@ -37,9 +39,9 @@ export function SiteProvider({ children }) {
 }
 
 // Abre no quadro a página que está sendo editada e rola até a parte certa.
-function show({ path, section }) {
+function show({ path, section }, navigate) {
   // replace: a navegação do quadro não pode entrar no botão "voltar" do painel.
-  if (window.location.hash !== `#${path}`) window.location.replace(`#${path}`)
+  if (window.location.pathname !== path) navigate(path, { replace: true })
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       const target = section && document.getElementById(section)
@@ -49,11 +51,11 @@ function show({ path, section }) {
   )
 }
 
-function listenToPanel(setSite) {
+function listenToPanel(setSite, navigate) {
   function onMessage(event) {
     if (event.origin !== window.location.origin || event.source !== window.parent) return
     if (event.data?.type === 'belieze:rascunho') setSite(event.data.site)
-    if (event.data?.type === 'belieze:mostrar') show(event.data)
+    if (event.data?.type === 'belieze:mostrar') show(event.data, navigate)
   }
   window.addEventListener('message', onMessage)
   window.parent.postMessage({ type: 'belieze:pronto' }, window.location.origin)

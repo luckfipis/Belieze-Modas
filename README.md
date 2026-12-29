@@ -48,6 +48,8 @@ Node + Express, em `server/`. Textos, fotos e acesso ficam no PostgreSQL, então
 
 O GitHub Pages não roda servidor, então não serve para esta versão.
 
+Cada peça, aba e oferta tem endereço próprio (`/produto/1`), e o servidor já entrega a página com o nome, a descrição e a foto dela para o WhatsApp e o Google. Página nova na loja precisa entrar também em `server/pages.js`, senão responde como não encontrada.
+
 ## Pagamento
 
 A cliente paga na página do Mercado Pago (Checkout Pro), então nenhum dado de cartão passa pela loja. Precisa só da variável `MP_ACCESS_TOKEN`; como conseguir está em [HOSPEDAGEM.md](HOSPEDAGEM.md).

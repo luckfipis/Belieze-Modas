@@ -34,7 +34,7 @@ function ScrollToTop() {
 export default function App() {
   const { pathname } = useLocation()
 
-  if (pathname === '/admin') {
+  if (/^\/admin\/?$/i.test(pathname)) {
     return (
       <Suspense fallback={null}>
         <Admin />

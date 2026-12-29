@@ -5,10 +5,8 @@ import react from '@vitejs/plugin-react'
 const server = { target: 'http://127.0.0.1:3001', changeOrigin: false }
 
 export default defineConfig({
-  // Caminhos relativos: o site funciona em qualquer endereço ou subpasta.
-  base: './',
   plugins: [react()],
   server: {
-    proxy: { '/api': server, '/admin': server, '/pedido': server },
+    proxy: { '/api': server },
   },
 })
