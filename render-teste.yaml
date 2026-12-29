@@ -1,0 +1,30 @@
+# Loja de teste, de graça, para a dona experimentar o painel. Não serve para vender.
+# Passo a passo em HOSPEDAGEM.md, na parte "Loja de teste".
+services:
+  - type: web
+    name: belieze-teste
+    runtime: node
+    plan: free
+    region: virginia # a mesma do banco, senão um não acha o outro
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/saude
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: belieze-teste-banco
+          property: connectionString
+      - key: SETUP_CODE
+        generateValue: true
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+
+databases:
+  - name: belieze-teste-banco
+    plan: free
+    region: virginia
+    postgresMajorVersion: '18'
+    ipAllowList: [] # só a loja acessa o banco

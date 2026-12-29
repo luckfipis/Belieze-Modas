@@ -2,6 +2,26 @@
 
 A loja vai para o [Render](https://render.com), que cuida do servidor, do banco de dados e do HTTPS. O arquivo `render.yaml` já diz ao Render o que criar.
 
+## Loja de teste, de graça
+
+Para a dona experimentar o painel antes de contratar. Usa o arquivo `render-teste.yaml`, só com planos grátis.
+
+1. Crie uma conta no [Render](https://dashboard.render.com/register). Para o teste, pode ser a sua.
+2. Clique em **New > Blueprint** e conecte o GitHub. Dê acesso só ao repositório da loja.
+3. No campo **Blueprint Path**, escreva `render-teste.yaml`. Sem isso, o Render usa a receita paga.
+4. Confira se aparecem `belieze-teste` e `belieze-teste-banco`, os dois no plano **Free**, e confirme. A primeira montagem leva alguns minutos.
+5. Abra `belieze-teste`, entre em **Environment** e copie o valor de `SETUP_CODE`.
+6. Abra o endereço da loja com `/admin` no final, cole o código e crie o acesso. Faça isso logo, junto com a dona.
+
+O que muda no plano grátis:
+
+- O site dorme depois de 15 minutos sem visita e leva cerca de um minuto para acordar.
+- O banco para em 30 dias. Quatorze dias depois, é apagado com tudo o que foi cadastrado.
+- Sem a chave do Mercado Pago, ninguém consegue comprar.
+- Não tem **Shell**, então não dá para redefinir a senha. Se ela for esquecida, apague a loja de teste e crie outra.
+
+O endereço fica aberto na internet: não cadastre dados reais de clientes. Terminado o teste, apague `belieze-teste` e `belieze-teste-banco` e siga o resto deste guia para a loja de verdade.
+
 ## Quanto custa
 
 Preços vistos em 12/12/2026. Confira em [render.com/pricing](https://render.com/pricing) antes de contratar.
